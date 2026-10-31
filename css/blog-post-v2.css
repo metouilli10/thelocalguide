@@ -364,6 +364,7 @@
   line-height: 1.5;
   flex: none;
 }
+.post-prose .info-callout h2,
 .post-prose .info-callout h3 {
   font-size: 19px;
   margin: 0 0 6px;

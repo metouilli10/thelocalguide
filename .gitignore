@@ -30,3 +30,4 @@ __pycache__/
 .vercel
 .env*.local
 gsc-connector/.tokens.json
+.seo-cache/

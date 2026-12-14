@@ -74,6 +74,15 @@ h2{font-size:32px;line-height:1.18;letter-spacing:-.035em;margin-bottom:8px}
 .benefit h3,.itinerary-step h3{font:700 18px/1.28 var(--display);letter-spacing:-.02em;margin:2px 0 7px}
 .benefit p{color:var(--muted);font-size:14px;line-height:1.55;margin:0}
 .section-intro{color:var(--muted);font-size:16px;margin-bottom:24px}
+.ride-prices{background:#fff}
+.ride-prices .section-intro{max-width:820px;line-height:1.65}
+.ride-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;max-width:900px}
+.ride-options article{padding:22px;border:1px solid var(--line);border-radius:10px;background:#fffdfa}
+.ride-options h3{font:700 19px/1.3 var(--display);margin:0 0 8px}
+.ride-options p,.ride-prices-note{color:var(--muted);font-size:14px;line-height:1.6}
+.ride-options p{margin:0}
+.ride-prices-note{max-width:900px;margin:18px 0 0}
+@media(max-width:600px){.ride-options{grid-template-columns:1fr}}
 .itinerary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:30px}
 .itinerary-step{padding-right:28px;border-right:1px solid var(--line)}
 .itinerary-step:last-child{border:0}
@@ -218,3 +227,24 @@ details p{color:var(--muted);font-size:14px;margin:12px 20px 3px 0}
 .option-note{margin:17px 0 0;color:var(--muted);font-size:13px}
 @media(max-width:800px){.tour-page--expanded .benefits-grid>.benefit:nth-child(n+4),.tour-page--expanded .itinerary-grid>.itinerary-step:nth-child(n+4){border-top:0;padding-top:0}.tour-options-grid,.tour-options-grid--three{grid-template-columns:1fr}}
 @media(max-width:560px){.tour-page--expanded .hero-main h1{font-size:clamp(36px,10vw,50px)}}
+.booking-or{display:flex;align-items:center;gap:12px;margin:14px 0 10px;color:#6a7380;font-size:12px}
+.booking-or::before,.booking-or::after{content:"";flex:1;height:1px;background:var(--line)}
+.email-request-toggle{width:100%;min-height:50px;display:inline-flex;align-items:center;justify-content:center;gap:9px;border:1px solid #d9dce1;border-radius:8px;background:#fff;color:var(--ink);font-weight:800;font-size:14px;cursor:pointer;transition:border-color .2s,background .2s}
+.email-request-toggle:hover{border-color:var(--ink);background:#fafafa}
+.email-request-toggle:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.email-request-toggle[aria-expanded="true"]{border-color:var(--ink)}
+.email-request-form{margin-top:16px}
+.email-request-intro{font-size:13px;color:#465365;line-height:1.5;margin:0 0 14px}
+.email-request-form .field-label span{font-weight:400;color:#6a7380}
+.request-input{display:block;width:100%;border:1px solid #e4e6e9;border-radius:8px;padding:12px;margin-bottom:13px;font:600 14px var(--sans);color:var(--ink);background:#fff}
+.request-input:focus{outline:2px solid #e7ab9e;border-color:var(--terra)}
+textarea.request-input{resize:vertical;min-height:80px}
+.email-request-trap{position:absolute;left:-9999px;opacity:0}
+.email-request-submit{width:100%}
+.email-request-submit:disabled{opacity:.6;cursor:wait;transform:none}
+.email-request-status{font-size:12px;color:#6f7988;text-align:center;margin:10px 0 0;min-height:1em}
+.email-request-status.is-error{color:#b42318}
+.email-request-status a{text-decoration:underline}
+.email-request-done{display:flex;gap:12px;align-items:flex-start;padding:16px;border-radius:8px;background:#ecfdf3;color:#05603a;font-size:13px;line-height:1.5}
+.email-request-done i{font-size:22px}
+.email-request-done p{margin:0}

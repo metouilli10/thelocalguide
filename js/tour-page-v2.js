@@ -42,8 +42,139 @@
     const pageUrl = document.querySelector('link[rel="canonical"]')?.href || window.location.href;
     const option = optionSelect ? ` (${optionSelect.selectedOptions[0].textContent.trim()})` : '';
     const message = `Hi! I would like to check availability for the ${tour}${option} on ${dateLabel} for ${guests} ${guests === '1' ? 'adult' : 'adults'}. Please confirm the pickup details and total price. ${pageUrl}`;
+    trackLead('whatsapp');
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
   });
+
+  setupEmailRequest();
+
+  function trackLead(method) {
+    if (typeof window.gtag === 'function') {
+      window.gtag('event', 'generate_lead', { method, tour_name: document.body.dataset.tourName });
+    }
+  }
+
+  // Booking request by email, for guests who don't use WhatsApp.
+  // Paste the Web3Forms access key here (free at https://web3forms.com).
+  // Until it is set, the form opens the guest's email app with the request pre-filled.
+  function setupEmailRequest() {
+    const WEB3FORMS_KEY = '3cfd6b8f-c94c-4481-9122-766c8e5a22d2';
+    const FALLBACK_EMAIL = 'agadirlocalguide@gmail.com';
+    if (!bookingForm) return;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'email-request';
+    wrap.innerHTML = `
+      <div class="booking-or"><span>or</span></div>
+      <button class="email-request-toggle" type="button" aria-expanded="false" aria-controls="email-request-form">
+        <i class="bi bi-envelope" aria-hidden="true"></i> Request by email instead
+      </button>
+      <form id="email-request-form" class="email-request-form" hidden novalidate>
+        <p class="email-request-intro">No WhatsApp? Send us your details and we'll reply by email to confirm availability, pickup time and total price.</p>
+        <input type="checkbox" name="botcheck" class="email-request-trap" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <label class="field-label" for="req-name">Full name</label>
+        <input class="request-input" id="req-name" name="name" type="text" autocomplete="name" required>
+        <label class="field-label" for="req-email">Email</label>
+        <input class="request-input" id="req-email" name="email" type="email" autocomplete="email" required>
+        <label class="field-label" for="req-phone">Phone <span>(optional)</span></label>
+        <input class="request-input" id="req-phone" name="phone" type="tel" autocomplete="tel">
+        <label class="field-label" for="req-hotel">Hotel or pickup address <span>(optional)</span></label>
+        <input class="request-input" id="req-hotel" name="hotel" type="text">
+        <label class="field-label" for="req-notes">Questions or requests <span>(optional)</span></label>
+        <textarea class="request-input" id="req-notes" name="notes" rows="3"></textarea>
+        <button class="booking-button email-request-submit" type="submit">
+          Send booking request <i class="bi bi-arrow-right" aria-hidden="true"></i>
+        </button>
+        <p class="email-request-status" role="status" aria-live="polite"></p>
+      </form>`;
+    bookingForm.after(wrap);
+
+    const toggle = wrap.querySelector('.email-request-toggle');
+    const form = wrap.querySelector('#email-request-form');
+    const status = wrap.querySelector('.email-request-status');
+    const submit = wrap.querySelector('.email-request-submit');
+
+    toggle.addEventListener('click', () => {
+      const opened = form.hidden;
+      form.hidden = !opened;
+      toggle.setAttribute('aria-expanded', String(opened));
+      if (opened) wrap.querySelector('#req-name').focus();
+    });
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      // The date and guests come from the main booking fields above.
+      if (!dateInput.value) {
+        dateInput.reportValidity();
+        dateInput.focus();
+        return;
+      }
+      if (!form.reportValidity()) return;
+
+      const fields = new FormData(form);
+      if (fields.get('botcheck')) return;
+      const get = (key) => String(fields.get(key) || '').trim();
+      const tour = document.body.dataset.tourName;
+      const option = optionSelect ? optionSelect.selectedOptions[0].textContent.trim() : '';
+      const guests = document.querySelector('#tour-guests').value;
+      const dateLabel = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' }).format(new Date(`${dateInput.value}T12:00:00`));
+      const pageUrl = document.querySelector('link[rel="canonical"]')?.href || window.location.href;
+      const details = {
+        Tour: tour,
+        ...(option && { Option: option }),
+        Date: dateLabel,
+        Guests: `${guests} ${guests === '1' ? 'adult' : 'adults'}`,
+        Name: get('name'),
+        Email: get('email'),
+        Phone: get('phone') || 'Not provided',
+        'Hotel / pickup': get('hotel') || 'Not provided',
+        Notes: get('notes') || 'None',
+        Page: pageUrl,
+      };
+      const subject = `Booking request: ${tour} on ${dateLabel} (${guests} guests)`;
+
+      if (!WEB3FORMS_KEY) {
+        const body = Object.entries(details).map(([k, v]) => `${k}: ${v}`).join('\n');
+        trackLead('email');
+        window.location.href = `mailto:${FALLBACK_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+        return;
+      }
+
+      submit.disabled = true;
+      status.className = 'email-request-status';
+      status.textContent = 'Sending your request…';
+      try {
+        const response = await fetch('https://api.web3forms.com/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({
+            access_key: WEB3FORMS_KEY,
+            subject,
+            from_name: 'Agadir Local Guide booking form',
+            replyto: get('email'),
+            ...details,
+          }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || result.success === false) throw new Error(result.message || 'Request failed');
+        trackLead('email');
+        form.innerHTML = `
+          <div class="email-request-done">
+            <i class="bi bi-check-circle" aria-hidden="true"></i>
+            <p><strong>Request sent!</strong> We'll email you at ${escapeHtml(get('email'))} within a few hours to confirm availability. Nothing to pay yet.</p>
+          </div>`;
+        toggle.hidden = true;
+      } catch (error) {
+        submit.disabled = false;
+        status.className = 'email-request-status is-error';
+        status.innerHTML = `Sorry, that didn't go through. Please try again or email us at <a href="mailto:${FALLBACK_EMAIL}">${FALLBACK_EMAIL}</a>.`;
+      }
+    });
+  }
+
+  function escapeHtml(value) {
+    return value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  }
 
   const photos = Array.from(document.querySelectorAll('.gallery-photo img'));
   const dialog = document.querySelector('#photo-dialog');

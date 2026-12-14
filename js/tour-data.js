@@ -108,7 +108,7 @@
       slug: "essaouira-day-trip",
       name: "Essaouira Day Trip from Agadir",
       pagePath: "/tours/day-trip-essaouira-from-agadir-new.html",
-      price: 30,
+      price: 40,
       currency: "eur"
     },
     {

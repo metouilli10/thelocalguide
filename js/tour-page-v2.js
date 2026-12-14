@@ -82,6 +82,8 @@
     if (childCell) childCell.textContent = formatEuro(childPrice());
   }
   function setupGuestPricing() {
+    // Pages with data-no-children on <body> (adults-only tours) keep the plain "Guests" selector.
+    if ("noChildren" in document.body.dataset) return;
     const priceUnit = document.querySelector('.booking-price span');
     if (priceUnit) priceUnit.textContent = 'per adult';
 

@@ -20,8 +20,10 @@
     if (!price) return;
     document.querySelector('.price-amount').textContent = price;
     document.querySelector('.mobile-booking-bar strong').textContent = price;
+    renderPriceBreakdown();
   };
   optionSelect?.addEventListener('change', updateOptionPrice);
+  setupGuestPricing();
   document.querySelectorAll('[data-select-option]').forEach((button) => {
     button.addEventListener('click', () => {
       if (optionSelect) {
@@ -36,17 +38,86 @@
     if (!bookingForm.reportValidity()) return;
     const date = new Date(`${dateInput.value}T12:00:00`);
     const dateLabel = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' }).format(date);
-    const guests = document.querySelector('#tour-guests').value;
     const tour = document.body.dataset.tourName;
     const phone = document.body.dataset.whatsapp;
     const pageUrl = document.querySelector('link[rel="canonical"]')?.href || window.location.href;
     const option = optionSelect ? ` (${optionSelect.selectedOptions[0].textContent.trim()})` : '';
-    const message = `Hi! I would like to check availability for the ${tour}${option} on ${dateLabel} for ${guests} ${guests === '1' ? 'adult' : 'adults'}. Please confirm the pickup details and total price. ${pageUrl}`;
+    const message = `Hi! I would like to check availability for the ${tour}${option} on ${dateLabel} for ${guestsLabel()}, estimated total ${formatEuro(estimatedTotal())}. Please confirm the pickup details and total price. ${pageUrl}`;
     trackLead('whatsapp');
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
   });
 
   setupEmailRequest();
+
+  // Adult / child pricing. Children under 12 pay half the adult price, rounded to the nearest euro.
+  function adultPrice() {
+    return Number((document.querySelector('.price-amount')?.textContent || '').replace(/[^0-9.]/g, '')) || 0;
+  }
+  function childPrice() {
+    return Math.round(adultPrice() / 2);
+  }
+  function formatEuro(value) {
+    return `€${value}`;
+  }
+  function adultCount() {
+    return Number(document.querySelector('#tour-guests')?.value || 1);
+  }
+  function childCount() {
+    return Number(document.querySelector('#tour-children')?.value || 0);
+  }
+  function estimatedTotal() {
+    return adultCount() * adultPrice() + childCount() * childPrice();
+  }
+  function guestsLabel() {
+    const adults = adultCount();
+    const children = childCount();
+    const parts = [`${adults} ${adults === 1 ? 'adult' : 'adults'}`];
+    if (children) parts.push(`${children} ${children === 1 ? 'child' : 'children'} (under 12)`);
+    return parts.join(' and ');
+  }
+  function renderPriceBreakdown() {
+    const adultCell = document.querySelector('[data-price-adult]');
+    const childCell = document.querySelector('[data-price-child]');
+    if (adultCell) adultCell.textContent = formatEuro(adultPrice());
+    if (childCell) childCell.textContent = formatEuro(childPrice());
+  }
+  function setupGuestPricing() {
+    const priceUnit = document.querySelector('.booking-price span');
+    if (priceUnit) priceUnit.textContent = 'per adult';
+
+    const priceLine = document.querySelector('.booking-price');
+    if (priceLine) {
+      const breakdown = document.createElement('dl');
+      breakdown.className = 'price-breakdown';
+      breakdown.innerHTML = `
+        <div><dt>Adult</dt><dd data-price-adult></dd></div>
+        <div><dt>Child, under 12</dt><dd data-price-child></dd></div>`;
+      priceLine.after(breakdown);
+      renderPriceBreakdown();
+    }
+
+    const adultsSelect = document.querySelector('#tour-guests');
+    const adultsLabel = document.querySelector('label[for="tour-guests"]');
+    const adultsWrap = adultsSelect?.closest('.field-wrap');
+    if (!adultsSelect || !adultsLabel || !adultsWrap) return;
+    adultsLabel.textContent = 'Adults';
+    adultsSelect.setAttribute('aria-label', 'Number of adults');
+
+    const row = document.createElement('div');
+    row.className = 'guest-row';
+    adultsLabel.before(row);
+    const adultsCol = document.createElement('div');
+    adultsCol.append(adultsLabel, adultsWrap);
+    const childOptions = Array.from({ length: 9 }, (_, n) =>
+      `<option value="${n}">${n} ${n === 1 ? 'child' : 'children'}</option>`).join('');
+    const childCol = document.createElement('div');
+    childCol.innerHTML = `
+      <label class="field-label" for="tour-children">Children</label>
+      <div class="field-wrap">
+        <i class="bi bi-person-arms-up" aria-hidden="true"></i><select id="tour-children" name="children" aria-label="Number of children under 12">${childOptions}</select>
+      </div>`;
+    row.append(adultsCol, childCol);
+  }
 
   function trackLead(method) {
     if (typeof window.gtag === 'function') {
@@ -116,14 +187,14 @@
       const get = (key) => String(fields.get(key) || '').trim();
       const tour = document.body.dataset.tourName;
       const option = optionSelect ? optionSelect.selectedOptions[0].textContent.trim() : '';
-      const guests = document.querySelector('#tour-guests').value;
       const dateLabel = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' }).format(new Date(`${dateInput.value}T12:00:00`));
       const pageUrl = document.querySelector('link[rel="canonical"]')?.href || window.location.href;
       const details = {
         Tour: tour,
         ...(option && { Option: option }),
         Date: dateLabel,
-        Guests: `${guests} ${guests === '1' ? 'adult' : 'adults'}`,
+        Guests: guestsLabel(),
+        'Estimated total': formatEuro(estimatedTotal()),
         Name: get('name'),
         Email: get('email'),
         Phone: get('phone') || 'Not provided',
@@ -131,7 +202,7 @@
         Notes: get('notes') || 'None',
         Page: pageUrl,
       };
-      const subject = `Booking request: ${tour} on ${dateLabel} (${guests} guests)`;
+      const subject = `Booking request: ${tour} on ${dateLabel} (${guestsLabel()})`;
 
       if (!WEB3FORMS_KEY) {
         const body = Object.entries(details).map(([k, v]) => `${k}: ${v}`).join('\n');

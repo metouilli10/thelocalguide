@@ -49,11 +49,15 @@
 
   setupEmailRequest();
 
-  // Adult / child pricing. Children under 12 pay half the adult price, rounded to the nearest euro.
+  // Adult / child pricing. Children under 12 pay half the adult price, rounded to the nearest euro,
+  // unless the page sets data-child-price on <body> or on a #tour-option <option>.
   function adultPrice() {
     return Number((document.querySelector('.price-amount')?.textContent || '').replace(/[^0-9.]/g, '')) || 0;
   }
   function childPrice() {
+    // A set child price wins: on the selected option, then on <body>; otherwise half the adult price.
+    const set = optionSelect?.selectedOptions[0]?.dataset.childPrice || document.body.dataset.childPrice;
+    if (set) return Number(set.replace(/[^0-9.]/g, ''));
     return Math.round(adultPrice() / 2);
   }
   function formatEuro(value) {
@@ -121,9 +125,18 @@
     row.append(adultsCol, childCol);
   }
 
+  // Booking request sent (method: 'whatsapp' or 'email'). Sends GA4 generate_lead + Meta Lead
+  // through the site-wide tracker in js/meta-pixel.js, with the estimated booking value in EUR.
   function trackLead(method) {
-    if (typeof window.gtag === 'function') {
-      window.gtag('event', 'generate_lead', { method, tour_name: document.body.dataset.tourName });
+    const details = {
+      tourName: document.body.dataset.tourName,
+      value: estimatedTotal(),
+      guests: adultCount() + childCount(),
+    };
+    if (window.algTrack) {
+      window.algTrack.lead(method, details);
+    } else if (typeof window.gtag === 'function') {
+      window.gtag('event', 'generate_lead', { method, tour_name: details.tourName, value: details.value, currency: 'EUR' });
     }
   }
 

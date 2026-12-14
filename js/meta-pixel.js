@@ -5,18 +5,38 @@
 
   var pixelId = '728752433893635';
 
-  // Meta Pixel base code. Keep PageView so Events Manager can verify the install.
-  !function(f,b,e,v,n,t,s)
-  {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+  // Meta Pixel base code, split in two for cookie consent (js/consent.js):
+  // the fbq stub is created now so events queue up, but fbevents.js is only loaded
+  // once the visitor allows marketing cookies. Without consent nothing is sent to Meta.
+  !function(f,n){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
   n.callMethod.apply(n,arguments):n.queue.push(arguments)};
   if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-  n.queue=[];t=b.createElement(e);t.async=!0;
-  t.src=v;s=b.getElementsByTagName(e)[0];
-  s.parentNode.insertBefore(t,s)}(window,document,'script',
-  'https://connect.facebook.net/en_US/fbevents.js');
+  n.queue=[]}(window);
 
+  var pixelLoaded = false;
+  function loadPixel() {
+    if (pixelLoaded) { fbq('consent', 'grant'); return; }
+    pixelLoaded = true;
+    var t = document.createElement('script');
+    t.async = true;
+    t.src = 'https://connect.facebook.net/en_US/fbevents.js';
+    var s = document.getElementsByTagName('script')[0];
+    s.parentNode.insertBefore(t, s);
+  }
+
+  // Keep PageView so Events Manager can verify the install.
   fbq('init', pixelId);
   fbq('track', 'PageView');
+
+  var consent = window.algConsent;
+  // Fail closed: if js/consent.js is missing on a page, the Pixel never loads.
+  if (consent && consent.has('marketing')) loadPixel();
+  if (consent) {
+    consent.onChange(function (choice) {
+      if (choice.marketing) loadPixel();
+      else if (pixelLoaded) fbq('consent', 'revoke');
+    });
+  }
 
   function ga(eventName, params) {
     if (typeof window.gtag === 'function') window.gtag('event', eventName, params);
